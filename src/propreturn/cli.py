@@ -27,20 +27,19 @@ def document(input_name):
 
 def resolve(desk):
     commands = {'publish':desk.catalog.promote,'hold':desk.catalog.hold,'rollback':desk.catalog.restore,
-                'outcome':desk.receipts.record_outcome,'find-prop':desk.find}
-    if False:
-        commands['citation'] = desk.citation
+                'outcome':desk.receipts.record_outcome,'find-prop':desk.find,
+                'citation':desk.citation}
     return commands
 
 
 def replay(args):
-    seed = {name:document(args.samples/(name+'.json')) for name in ('register','request','operator_checks')}
+    seed = {name:document(args.samples/(name+'.json')) for name in ('register','request','operator_checks','citation')}
     original = seed['request']
     with TemporaryDirectory() as workdir:
         desk = Desk(workdir)
         receipt = desk.catalog.promote(seed['register'])
         result = desk.find(original)
-        observed = {'publication':receipt, 'decision':result}
+        observed = {'publication':receipt, 'decision':result, 'citation':desk.citation(seed['citation'])}
         for scenario in ('accept','deny'):
             additional = dict(original.get('facets',{}), **seed['operator_checks'][scenario])
             observed['operator_'+scenario] = desk.find(dict(original,facets=additional,request_id='trial-'+scenario))
@@ -82,7 +81,7 @@ def main(argv=None):
     replay_command.set_defaults(handle=replay)
     actions.add_parser('status').set_defaults(handle=lambda opts:Desk(opts.state).status())
     actions.add_parser('activity').set_defaults(handle=lambda opts:Desk(opts.state).activity())
-    operations = ['find-prop','publish','hold','rollback','outcome'] + (['citation'] if False else [])
+    operations = ['find-prop','publish','hold','rollback','outcome','citation']
     for operation in operations:
         command = actions.add_parser(operation)
         command.add_argument('file')

@@ -14,6 +14,23 @@
 - 按完整的扫描链核验转运、到站和复检。通过的条目在 `operator_check` 证据中附带该场景的计算结果。
 - 按分数和修订号稳定排序，翻页游标绑定代际与请求身份。候选分数必须有限，`selection_metrics` 来自当前可见集合及最终展示条目。
 
+## 摘录复核（`POST /citation`、`propreturn citation`）
+
+提示单从道具卡摘句，摘录入口只认当前激活代际中的签发修订。请求体复用查询时钟字段（`at`、`region`、`roles`、`facets`、`request_id` 等），并携带：
+
+- `document`：道具业务键；`version`：调用方所持内容版本钉，与当前 `version` 不一致返回 409 `CITATION_GENERATION_EXPIRED`，要求按当前版重取。
+- `revision`：提示单摘句出处的卡片修订号（可与当前修订不同）。
+- 摘句事实二选一或同时提供：`quote`（提示单上的原句），或 `start`/`end`（旧排版半开字符区间；未给 `quote` 且修订跨版时，服务从旧代际保留的卡片正文中恢复该句，旧正文只作出处，绝不作为答案返回）。
+
+裁决一律按当前签发正文的文字事实：
+
+- 目标道具必须通过与 `find-prop` 相同的可见性裁决（撤回通知、移除墓碑、实时冻结、有效期、区域角色、处置状态与清除修订、签复）和完整扫描链核验；撤回、停办/非放行处置或扫描不全的道具，即使旧索引代际仍有正文，也返回 404 `NO_CURRENT_CITATION`。
+- 同修订且区间合法时按坐标返回当前正文片段（`basis=SPAN`）；提供 `quote` 或修订对不上时，在当前正文中逐字定位（`EXACT`），逐字不中则忽略换行/空白等排版差异做紧凑定位（`LAYOUT`），并映射回当前坐标。
+- 摘句在当前修订中仍存在即“沿用”：返回当前 `revision`、当前正文里的 `quote` 与 `start/end`，`status=carried`、`carried=true`；同修订核验通过为 `status=confirmed`。任何情况下响应的 `revision` 与 `quote` 都属于当前签发版本，不得把另一版文字当这一版返回。
+- 摘句在当前正文中已不存在、无法沿用时拒签，返回 409 `CITATION_NOT_CARRIABLE`；区间越界或缺少摘句事实返回 422。
+
+每次成功复核写入与查询决定相同的运行回执（`trace` 中 `kind=decision`、`lane=citation`），回执键绑定完整请求体指纹、`request_id`（缺省由指纹派生）与激活 `epoch`。同一摘录在同一代际重试只回放原回执，不新增记录；`epoch` 变化后旧回执按代际隔离、立即不再返回，重试以新状态重新裁决并在新代际另存回执。相同 `request_id` 在同一代际绑定不同请求体时返回 409 `REUSED_REQUEST_ID`。
+
 ## 返回状态
 
 - `ready` 返回可执行的条目，`no_match` 返回空列表和解释字段。
@@ -22,4 +39,4 @@
 
 ## 本地样本
 
-`register.json` 初始化在班记录以及策略，`request.json` 重放跨剧场移库与撤回的巡演道具卡，`late_changes.json` 同时携带修订、撤回和期限上下界颠倒的坏行。`hold.json` 适合交接时临时冻结备用项。
+`register.json` 初始化在班记录以及策略，`request.json` 重放跨剧场移库与撤回的巡演道具卡，`late_changes.json` 同时携带修订、撤回和期限上下界颠倒的坏行。`hold.json` 适合交接时临时冻结备用项。`citation.json` 是提示单摘句复核的当前修订样例，配合已发布的 `register.json` 使用。

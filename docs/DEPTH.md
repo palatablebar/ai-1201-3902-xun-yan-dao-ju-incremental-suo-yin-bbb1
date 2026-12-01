@@ -14,6 +14,7 @@
 | M5 shelf_order | 按分数和修订号稳定排序，翻页游标绑定代际与请求身份 | `POST /find-prop` | `src/propreturn/shelf_order/contracts.py` `src/propreturn/shelf_order/cursor.py` `src/propreturn/shelf_order/service.py` | `tests/test_shelf_order.py` |
 | M6 circulation_log | 记录决定与后续结果，按窗口查阅去重后的观测 | `GET /activity` | `src/propreturn/circulation_log/contracts.py`  `src/propreturn/circulation_log/service.py` | `tests/test_circulation_log.py` |
 | M7 transfer_verification | 按完整的扫描链核验转运、到站和复检 | `POST /find-prop` | `src/propreturn/transfer_verification/contracts.py` `src/propreturn/transfer_verification/transfer_verification_rules.py` | `tests/test_transfer_verification.py` |
+| M8 citation_review | 提示单摘句按当前签发修订做正文事实复核、跨版沿用或拒签，并写摘录回执 | `POST /citation`、`propreturn citation` | `src/propreturn/citation_review.py` `src/propreturn/flow.py` `src/propreturn/prop_generations/service.py` | `tests/test_citation.py` |
 
 ## 边界回归
 
@@ -26,5 +27,10 @@
 | TRAP-43 | 空查询无候选也有确定结果 | `src/propreturn/stock_postings/service.py` | `tests/test_stock_postings.py::TestRetrieval::test_empty_request_distinct_from_dirty_row` |
 | TRAP-53 | 加入其他候选不改变已存在候选的信号 | `src/propreturn/transfer_clock/service.py` | `tests/test_transfer_clock.py::TestSignal::test_candidate_invariance_in_mixed_batch` `tests/test_stock_postings.py::TestRetrieval::test_delta_matches_full_snapshot` |
 | TRAP-54 | 修改字典后下游不复用上一份索引 | `src/propreturn/stock_postings/service.py` | `tests/test_stock_postings.py::TestRetrieval::test_upstream_dictionary_replacement` |
+| CITE-1 | 旧修订正文被当作当前版摘录返回 | `src/propreturn/flow.py` | `tests/test_citation.py::TestCitationAdjudication::test_stale_revision_carried_when_sentence_survives_layout_shift` |
+| CITE-2 | 旧排版偏移切当前版正文导致整页作废 | `src/propreturn/citation_review.py` | `tests/test_citation.py::TestCitationAdjudication::test_stale_quote_with_layout_whitespace_is_relocated` |
+| CITE-3 | 摘句在新修订中已改写仍放行 | `src/propreturn/flow.py` | `tests/test_citation.py::TestCitationAdjudication::test_changed_wording_refuses_signature` |
+| CITE-4 | 撤回、停办或扫描不全靠旧代际正文放行 | `src/propreturn/flow.py` | `tests/test_citation.py::TestCitationVisibilityGates` |
+| CITE-5 | 同一摘录重试新增回执；代际变化后旧回执仍被回放 | `src/propreturn/flow.py` | `tests/test_citation.py::TestCitationReceipts` |
 
 发布安装同一个版本的索引、信号、限制与排序策略。服务以一次读取获得内容和实时限制，每张回执记录使用的版本与激活代际。

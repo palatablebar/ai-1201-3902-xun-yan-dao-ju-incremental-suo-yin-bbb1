@@ -159,3 +159,22 @@ class Catalog:
         with self.database.transaction() as db:
             records, revisions, _, _, parent, seal = materialize(db,version)
         return dict(version=version,parent=parent,digest=seal,records=len(records),tombstones=len(revisions)-len(records))
+
+    def card_revision(self, key, revision):
+        """Return a retained payload for a specific card revision.
+
+        Every published edition copies its full item set into
+        ``edition_items``, so a superseded card text stays available as
+        provenance for a prompt-sheet quote. It is never used as the
+        answer text: citation adjudication always reads the active
+        snapshot.
+        """
+        with self.database.transaction() as db:
+            row = db.execute(
+                'SELECT payload FROM edition_items '
+                'WHERE key=? AND revision=? AND payload IS NOT NULL '
+                'ORDER BY edition DESC LIMIT 1',
+                (key, revision)).fetchone()
+        if row is None:
+            return None
+        return json.loads(row[0])

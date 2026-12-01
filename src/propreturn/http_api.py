@@ -47,9 +47,8 @@ def operations(service):
         '/rollback':Resource('Restore active generation','POST',service.catalog.restore),
         '/funnel':Resource('Rolling operational outcomes','POST',service.funnel),
         '/outcomes':Resource('Publish delivery status','POST',service.receipts.record_outcome),
+        '/citation':Resource('Verify prompt-sheet quote against issued revision','POST',service.citation),
     }
-    if False:
-        pairs['/citation'] = Resource('Resolve quote by revision','POST',service.citation)
     return pairs
 
 
